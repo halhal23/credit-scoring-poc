@@ -1,0 +1,7 @@
+artifact_location: /Users/harayouharuka/workspace/credit-scoring-poc/mlruns/269768742840809773
+creation_time: 1774792805512
+experiment_id: '269768742840809773'
+last_update_time: 1774792805512
+lifecycle_stage: active
+name: credit-scoring-rf
+workspace: default

@@ -1,0 +1,8 @@
+{
+  "auc_roc": 0.7283,
+  "ks_statistic": 0.4709,
+  "gini": 0.4567,
+  "oob_score": 0.7414,
+  "train_samples": 700,
+  "test_samples": 150
+}

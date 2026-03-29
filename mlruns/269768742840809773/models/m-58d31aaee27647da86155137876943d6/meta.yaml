@@ -1,0 +1,10 @@
+artifact_location: /Users/harayouharuka/workspace/credit-scoring-poc/mlruns/269768742840809773/models/m-58d31aaee27647da86155137876943d6/artifacts
+creation_timestamp: 1774792806728
+experiment_id: '269768742840809773'
+last_updated_timestamp: 1774792816875
+model_id: m-58d31aaee27647da86155137876943d6
+model_type: null
+name: model
+source_run_id: a75932a430af4c409cdcfb652d9a933e
+status: 2
+status_message: null

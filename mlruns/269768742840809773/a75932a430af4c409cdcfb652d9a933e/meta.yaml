@@ -1,0 +1,14 @@
+artifact_uri: /Users/harayouharuka/workspace/credit-scoring-poc/mlruns/269768742840809773/a75932a430af4c409cdcfb652d9a933e/artifacts
+end_time: 1774792816882
+entry_point_name: ''
+experiment_id: '269768742840809773'
+lifecycle_stage: active
+run_id: a75932a430af4c409cdcfb652d9a933e
+run_name: rf_v1
+source_name: ''
+source_type: 4
+source_version: ''
+start_time: 1774792806683
+status: 3
+tags: []
+user_id: harayouharuka

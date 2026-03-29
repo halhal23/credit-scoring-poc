@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>与信評価システム PoC</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #ffffff; color: #1a1a1a; line-height: 1.6;
+    max-width: 960px; margin: 0 auto; padding: 20px;
+  }
+  h1 { text-align: center; margin-bottom: 8px; font-size: 1.6rem; }
+  .subtitle { text-align: center; color: #666; margin-bottom: 24px; font-size: 0.9rem; }
+  .section { background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 8px; padding: 20px; margin-bottom: 20px; }
+  .section h2 { font-size: 1.1rem; margin-bottom: 16px; padding-bottom: 8px; border-bottom: 2px solid #4a90d9; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .form-group { display: flex; flex-direction: column; }
+  .form-group label { font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; }
+  .form-group input, .form-group select {
+    padding: 8px 12px; border: 1px solid #ccc; border-radius: 4px;
+    font-size: 0.95rem; background: #fff; color: #1a1a1a;
+  }
+  .form-group input:focus, .form-group select:focus { outline: none; border-color: #4a90d9; box-shadow: 0 0 0 2px rgba(74,144,217,0.2); }
+  .btn {
+    display: block; width: 100%; padding: 12px; margin-top: 16px;
+    background: #4a90d9; color: #fff; border: none; border-radius: 6px;
+    font-size: 1rem; font-weight: 600; cursor: pointer; transition: background 0.2s;
+  }
+  .btn:hover { background: #357abd; }
+  .btn:disabled { background: #aaa; cursor: not-allowed; }
+  .hidden { display: none; }
+
+  /* 判定表示 */
+  .decision-badge {
+    display: inline-block; padding: 8px 24px; border-radius: 20px;
+    font-size: 1.3rem; font-weight: 700; margin-bottom: 12px;
+  }
+  .decision-approve { background: #d4edda; color: #155724; }
+  .decision-reject { background: #f8d7da; color: #721c24; }
+  .decision-review { background: #fff3cd; color: #856404; }
+
+  /* ゲージ */
+  .gauge { background: #e9ecef; border-radius: 8px; height: 28px; margin: 8px 0; overflow: hidden; position: relative; }
+  .gauge-fill { height: 100%; border-radius: 8px; transition: width 0.5s ease; }
+  .gauge-label { position: absolute; right: 8px; top: 4px; font-size: 0.8rem; font-weight: 600; }
+
+  /* カード */
+  .card { background: #fff; border: 1px solid #dee2e6; border-radius: 6px; padding: 12px; margin-bottom: 8px; }
+  .card-title { font-weight: 600; font-size: 0.9rem; margin-bottom: 4px; }
+  .card-value { color: #c0392b; font-weight: 700; }
+
+  .suggestion { padding: 8px 12px; background: #e8f4fd; border-left: 3px solid #4a90d9; margin-bottom: 6px; border-radius: 0 4px 4px 0; font-size: 0.9rem; }
+  .metrics-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .metric-card { text-align: center; background: #fff; border: 1px solid #dee2e6; border-radius: 6px; padding: 12px; }
+  .metric-card .value { font-size: 1.4rem; font-weight: 700; color: #4a90d9; }
+  .metric-card .label { font-size: 0.8rem; color: #666; }
+
+  .fairness-table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+  .fairness-table th, .fairness-table td { padding: 8px 12px; border: 1px solid #dee2e6; text-align: center; font-size: 0.9rem; }
+  .fairness-table th { background: #f1f3f5; font-weight: 600; }
+
+  .chart-container { margin-top: 12px; }
+  .bar-row { display: flex; align-items: center; margin-bottom: 6px; }
+  .bar-label { width: 140px; font-size: 0.85rem; text-align: right; padding-right: 10px; flex-shrink: 0; }
+  .bar-track { flex: 1; background: #e9ecef; border-radius: 4px; height: 22px; overflow: hidden; }
+  .bar-fill { height: 100%; background: #4a90d9; border-radius: 4px; transition: width 0.5s; }
+  .bar-value { width: 60px; font-size: 0.8rem; padding-left: 8px; flex-shrink: 0; }
+
+  .result-row { display: flex; gap: 12px; align-items: baseline; margin-bottom: 8px; }
+  .result-label { font-weight: 600; min-width: 140px; font-size: 0.9rem; }
+  .error-msg { color: #c0392b; padding: 12px; background: #f8d7da; border-radius: 6px; }
+  .loading { text-align: center; padding: 20px; color: #666; }
+</style>
+</head>
+<body>
+
+<h1>与信評価システム PoC</h1>
+<p class="subtitle">RandomForest + SHAP + Fairlearn による与信審査デモ</p>
+
+<!-- 入力フォーム -->
+<div class="section">
+  <h2>申請者情報</h2>
+  <div class="form-grid">
+    <div class="form-group">
+      <label for="annual_income">年収（万円）</label>
+      <input type="number" id="annual_income" value="420" min="0" step="10">
+    </div>
+    <div class="form-group">
+      <label for="years_employed">勤続年数</label>
+      <input type="number" id="years_employed" value="4" min="0" max="50">
+    </div>
+    <div class="form-group">
+      <label for="debt_ratio">借入比率（%）</label>
+      <input type="number" id="debt_ratio" value="35" min="0" max="100" step="0.1">
+    </div>
+    <div class="form-group">
+      <label for="payment_delays">遅延回数</label>
+      <input type="number" id="payment_delays" value="0" min="0" max="20">
+    </div>
+    <div class="form-group">
+      <label for="age">年齢</label>
+      <input type="number" id="age" value="35" min="22" max="80">
+    </div>
+    <div class="form-group">
+      <label for="gender">性別</label>
+      <select id="gender">
+        <option value="0">男性</option>
+        <option value="1">女性</option>
+      </select>
+    </div>
+  </div>
+  <button class="btn" id="submitBtn" onclick="submitPrediction()">審査する</button>
+</div>
+
+<!-- 審査結果 -->
+<div class="section hidden" id="resultPanel">
+  <h2>審査結果</h2>
+  <div id="resultContent"></div>
+</div>
+
+<!-- モデル情報 -->
+<div class="section" id="modelPanel">
+  <h2>モデル情報</h2>
+  <div id="modelContent"><p class="loading">読み込み中...</p></div>
+</div>
+
+<script>
+const API_BASE = "http://localhost:8000";
+
+const DECISION_MAP = {
+  approve: { text: "承認", cls: "decision-approve" },
+  reject:  { text: "否決", cls: "decision-reject" },
+  review:  { text: "要審査", cls: "decision-review" },
+};
+
+async function submitPrediction() {
+  const btn = document.getElementById("submitBtn");
+  btn.disabled = true;
+  btn.textContent = "審査中...";
+
+  const body = {
+    annual_income: parseFloat(document.getElementById("annual_income").value),
+    years_employed: parseInt(document.getElementById("years_employed").value),
+    debt_ratio: parseFloat(document.getElementById("debt_ratio").value),
+    payment_delays: parseInt(document.getElementById("payment_delays").value),
+    age: parseInt(document.getElementById("age").value),
+    gender: parseInt(document.getElementById("gender").value),
+  };
+
+  try {
+    const res = await fetch(API_BASE + "/predict", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.detail || JSON.stringify(err));
+    }
+    const data = await res.json();
+    renderResult(data);
+  } catch (e) {
+    const panel = document.getElementById("resultPanel");
+    panel.classList.remove("hidden");
+    document.getElementById("resultContent").innerHTML =
+      '<p class="error-msg">エラー: ' + e.message + "</p>";
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "審査する";
+  }
+}
+
+function renderResult(d) {
+  const panel = document.getElementById("resultPanel");
+  panel.classList.remove("hidden");
+
+  const dec = DECISION_MAP[d.decision] || { text: d.decision, cls: "" };
+  const prob = (d.default_probability * 100).toFixed(1);
+  const gaugeColor = d.default_probability < 0.3 ? "#28a745"
+    : d.default_probability < 0.5 ? "#ffc107" : "#dc3545";
+
+  let html = "";
+  // 判定バッジ
+  html += '<div style="text-align:center;margin-bottom:16px;">';
+  html += '<span class="decision-badge ' + dec.cls + '">' + dec.text + "</span>";
+  html += "</div>";
+
+  // スコア行
+  html += '<div class="result-row"><span class="result-label">クレジットスコア</span><span style="font-size:1.3rem;font-weight:700;">' + d.credit_score + ' / 1000</span></div>';
+
+  // ゲージ
+  html += '<div class="result-row"><span class="result-label">デフォルト確率</span><span>' + prob + '%</span></div>';
+  html += '<div class="gauge"><div class="gauge-fill" style="width:' + prob + '%;background:' + gaugeColor + ';"></div></div>';
+
+  // 理由
+  html += '<div class="result-row"><span class="result-label">判定理由</span><span>' + d.decision_reason + '</span></div>';
+
+  // SHAP
+  if (d.shap_explanation.top_reject_factors.length > 0) {
+    html += '<h3 style="margin-top:16px;margin-bottom:8px;font-size:1rem;">否決要因 TOP 3</h3>';
+    d.shap_explanation.top_reject_factors.forEach(function(f) {
+      html += '<div class="card"><span class="card-title">' + f.label + '</span>';
+      html += ' <span class="card-value">(SHAP: ' + f.shap_value.toFixed(4) + ')</span>';
+      html += '<div style="color:#555;font-size:0.85rem;">入力値: ' + f.input_value + '</div></div>';
+    });
+  }
+
+  if (d.shap_explanation.improvement_suggestions.length > 0) {
+    html += '<h3 style="margin-top:16px;margin-bottom:8px;font-size:1rem;">改善提案</h3>';
+    d.shap_explanation.improvement_suggestions.forEach(function(s) {
+      html += '<div class="suggestion">' + s + '</div>';
+    });
+  }
+
+  // 処理時間
+  html += '<div style="margin-top:12px;font-size:0.8rem;color:#999;">処理時間: ' + d.processing_time_ms + 'ms | ID: ' + d.applicant_id + '</div>';
+
+  document.getElementById("resultContent").innerHTML = html;
+}
+
+async function loadModelInfo() {
+  const container = document.getElementById("modelContent");
+  try {
+    const [metricsRes, impRes] = await Promise.all([
+      fetch(API_BASE + "/model/metrics"),
+      fetch(API_BASE + "/model/feature_importance"),
+    ]);
+    const metrics = await metricsRes.json();
+    const importance = await impRes.json();
+
+    let html = "";
+
+    // メトリクス
+    html += '<div class="metrics-grid">';
+    html += metricCard("AUC-ROC", metrics.auc_roc);
+    html += metricCard("KS統計量", metrics.ks_statistic);
+    html += metricCard("Gini係数", metrics.gini);
+    html += '</div>';
+
+    // 特徴量重要度バーチャート
+    html += '<h3 style="margin-top:20px;margin-bottom:8px;font-size:1rem;">特徴量重要度</h3>';
+    html += '<div class="chart-container">';
+    const entries = Object.entries(importance).sort(function(a, b) { return b[1] - a[1]; });
+    const maxVal = entries[0][1];
+    const featureLabels = {
+      annual_income: "年収", years_employed: "勤続年数", debt_ratio: "借入比率",
+      payment_delays: "遅延回数", age: "年齢", debt_income_ratio: "収入対借入指標",
+      stability_score: "安定性スコア", gender: "性別"
+    };
+    entries.forEach(function(e) {
+      const pct = (e[1] / maxVal * 100).toFixed(1);
+      const label = featureLabels[e[0]] || e[0];
+      html += '<div class="bar-row">';
+      html += '<span class="bar-label">' + label + '</span>';
+      html += '<div class="bar-track"><div class="bar-fill" style="width:' + pct + '%;"></div></div>';
+      html += '<span class="bar-value">' + (e[1] * 100).toFixed(1) + '%</span>';
+      html += '</div>';
+    });
+    html += '</div>';
+
+    // 公平性指標
+    if (metrics.fairness_by_group) {
+      html += '<h3 style="margin-top:20px;margin-bottom:8px;font-size:1rem;">公平性指標（性別別）</h3>';
+      html += '<table class="fairness-table"><tr><th>グループ</th><th>承認率</th><th>FNR</th></tr>';
+      var approval = metrics.fairness_by_group["承認率"];
+      var fnr = metrics.fairness_by_group["False Negative Rate"];
+      if (approval) {
+        Object.keys(approval).forEach(function(g) {
+          html += '<tr><td>' + g + '</td><td>' + (approval[g] * 100).toFixed(1) + '%</td>';
+          html += '<td>' + ((fnr && fnr[g] !== undefined) ? (fnr[g] * 100).toFixed(1) + '%' : '-') + '</td></tr>';
+        });
+      }
+      html += '</table>';
+      if (metrics.demographic_parity_diff !== undefined) {
+        html += '<div style="margin-top:8px;font-size:0.85rem;">Demographic Parity Diff: ' + metrics.demographic_parity_diff.toFixed(4);
+        if (Math.abs(metrics.demographic_parity_diff) > 0.05) {
+          html += ' <span style="color:#c0392b;font-weight:600;">&#9888; 閾値超過</span>';
+        }
+        html += '</div>';
+      }
+    }
+
+    container.innerHTML = html;
+  } catch (e) {
+    container.innerHTML = '<p class="error-msg">モデル情報の取得に失敗しました。サーバーが起動しているか確認してください。<br>' + e.message + '</p>';
+  }
+}
+
+function metricCard(label, value) {
+  var v = (value !== undefined && value !== null) ? value.toFixed(4) : "-";
+  return '<div class="metric-card"><div class="value">' + v + '</div><div class="label">' + label + '</div></div>';
+}
+
+loadModelInfo();
+</script>
+</body>
+</html>
